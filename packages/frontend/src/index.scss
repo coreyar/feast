@@ -70,5 +70,14 @@ code {
 .icon {
   height: 24px;
   width: 24px;
-  float: right; 
+  float: right;
+}
+
+.error {
+  color: #d32f2f;
+}
+
+/* While a save is in flight the menu stays on screen but stops responding. */
+[aria-busy='true'] {
+  cursor: progress;
 }

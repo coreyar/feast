@@ -2,10 +2,20 @@
   "name": "feast",
   "version": "0.1.0",
   "private": true,
-  "workspaces": ["packages/*"],
-  "scripts": {
+  "engines": {
+    "node": ">=16.5 <17"
   },
-  "dependencies": {
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "start": "yarn workspace feast-frontend start",
+    "build": "yarn workspace feast-frontend build",
+    "test": "yarn workspace feast-frontend test",
+    "test:e2e": "yarn workspace feast-frontend test:e2e",
+    "lint": "yarn workspace feast-frontend lint",
+    "tsc": "yarn workspace feast-frontend tsc",
+    "verify": "yarn lint && yarn tsc && yarn test"
   },
   "devDependencies": {
     "eslint-config-airbnb": "^18.0.0",

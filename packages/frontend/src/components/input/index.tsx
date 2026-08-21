@@ -3,48 +3,51 @@ import './styles.scss'
 
 interface Props {
   type?:
-  'button' | 'checkbox' | 'color' | 'date' | 'datetime-label' | 'email' | 'file' | 'hidden' | 'image' | 'month' | 'number' |
-  'password' | 'radio' | 'range' | 'reset' | 'search' | 'submit' | 'tel' | 'text' | 'time' | 'url' | 'week'
-  label: string,
-  name: string,
-  value: string,
-  onChange: (value: string) => void,
-  error: string | false,
+  'date' | 'datetime-local' | 'email' | 'month' | 'number' | 'password' |
+  'search' | 'tel' | 'text' | 'time' | 'url' | 'week'
+  label: string
+  name: string
+  value: string
+  onChange: (value: string) => void
+  /** Message to show once the field has been touched, or false when valid. */
+  error: string | false
+  required?: boolean
+  disabled?: boolean
 }
 
 const Input = ({
-  type = 'text', label, name, value, onChange, error,
+  type = 'text', label, name, value, onChange, error, required = false, disabled = false,
 }: Props): JSX.Element => {
-  const [classNames, setClassNames] = useState('float-label-field')
+  const [focused, setFocused] = useState(false)
   const [touched, setTouched] = useState(false)
-  const focusClassNames = 'float focus'
-  const processEvent = (event: React.ChangeEvent<HTMLInputElement>) => {
-    onChange(event.target.value)
-  }
-  const onFocus = () => {
-    setClassNames([classNames, focusClassNames].join(' '))
-    setTouched(true)
-  }
+
+  // Derived, not stored. The previous version kept the class list in state and
+  // edited it with string replace, so the floating label dropped back down on
+  // blur even when the field had a value.
+  const floating = focused || value !== ''
+  const showError = touched && error !== false
+  const errorId = `${name}-error`
+
   return (
-    <fieldset className={classNames}>
-      <label htmlFor={name}>{label}</label>
+    <fieldset className={`float-label-field${floating ? ' float' : ''}`}>
+      <label htmlFor={name}>{required ? `${label}*` : label}</label>
       <input
         placeholder={label}
-        onFocus={onFocus}
-        onBlur={() => setClassNames(classNames.replace(focusClassNames, '').trim())}
         id={name}
         type={type}
         name={name}
         value={value}
-        onChange={processEvent}
+        required={required}
+        disabled={disabled}
+        aria-invalid={showError}
+        aria-describedby={showError ? errorId : undefined}
+        onFocus={() => { setFocused(true); setTouched(true) }}
+        onBlur={() => setFocused(false)}
+        onChange={(event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value)}
       />
-      {touched && !value ? <span className="error">{error}</span> : null}
+      {showError ? <span className="error" id={errorId}>{error}</span> : null}
     </fieldset>
   )
-}
-
-Input.defaultProps = {
-  type: 'text',
 }
 
 export default Input
