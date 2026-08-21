@@ -1,20 +1,41 @@
 name: End-to-end tests
 on: [push]
+
 jobs:
-  cypress-run:
-    runs-on: ubuntu-20.04
+  checks:
+    name: Lint, types and unit tests
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
-      - uses: actions/setup-node@v2
+        uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-        # The Node.js version to configure
-          node-version: 14
+          node-version: 16
+          cache: yarn
+      - name: Install deps
+        run: yarn install --frozen-lockfile
+      - name: Lint
+        run: yarn lint
+      - name: Typecheck
+        run: yarn tsc
+      - name: Unit tests
+        run: yarn test
+
+  cypress-run:
+    name: Component tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 16
+          cache: yarn
       - name: Cypress run
-        uses: cypress-io/github-action@v2
+        uses: cypress-io/github-action@v6
         env:
-          REACT_APP_FEAST_DOMAIN: ${{secrets.REACT_APP_FEAST_DOMAIN}}
-          REACT_APP_REGION: ${{secrets.REACT_APP_REGION}}
-          REACT_APP_IDENTITY_POOL_ID: ${{secrets.REACT_APP_IDENTITY_POOL_ID}}
+          REACT_APP_FEAST_DOMAIN: ${{ secrets.REACT_APP_FEAST_DOMAIN }}
+          REACT_APP_REGION: ${{ secrets.REACT_APP_REGION }}
+          REACT_APP_IDENTITY_POOL_ID: ${{ secrets.REACT_APP_IDENTITY_POOL_ID }}
         with:
-          command: yarn workspace feast-frontend test
+          command: yarn test:e2e

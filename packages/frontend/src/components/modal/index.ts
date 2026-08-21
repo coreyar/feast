@@ -1,5 +1,4 @@
-import AddItemModel from './add-item'
+import AddItemModal from './add-item'
+import Modal from './modal'
 
-export {
-  AddItemModel,
-}
+export { AddItemModal, Modal }

@@ -1,5 +1,12 @@
 import './styles.scss'
 
-const Spinner = (): JSX.Element => <div className="loader">Loading...</div>
+interface Props {
+  /** Announced to screen readers, which otherwise see an empty box. */
+  label: string
+}
+
+const Spinner = ({ label }: Props): JSX.Element => (
+  <div className="loader" role="status">{label}</div>
+)
 
 export default Spinner
