@@ -1,143 +1,113 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Spinner from '../spinner'
-import Strings from '../../localization/strings'
-import AddItemModel from '../modal/add-item'
-import { updateMenu, getMenu } from '../../services/aws'
-import MenuType, { MenuOptions } from './types'
-import MenuItems from './menu-items'
 import Button from '../button'
+import IconButton from '../icon-button'
+import Strings from '../../localization/strings'
+import AddItemModal from '../modal/add-item'
+import useMenu from '../../hooks/use-menu'
+import {
+  ItemLocation, MENU_CATEGORIES, MenuEntry, addEntry, findItem, isMenuEmpty, removeGuest, removeItem, updateEntry,
+} from '../../domain/menu'
+import MenuItems from './menu-items'
 import './styles.scss'
 
-interface EditingState { toggle: boolean, category: MenuOptions | null, index: number | null }
-
 const Menu = (): JSX.Element => {
-  const [updateMenuModel, setUpdateMenuModal] = useState(false)
-  const [editing, setEditing] = useState<EditingState>({ toggle: false, category: null, index: null })
-  const [menu, setMenu] = useState<MenuType | null>(null)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState(false)
+  const {
+    menu, status, saving, saveFailed, reload, commit,
+  } = useMenu()
+  const [editing, setEditing] = useState(false)
+  const [selected, setSelected] = useState<ItemLocation | null>(null)
+  const [modalOpen, setModalOpen] = useState(false)
 
-  useEffect(() => {
-    (async () => {
-      const [fetchedMenu, err] = await getMenu()
-      if (err) {
-        setError(err)
-      } else {
-        setMenu(fetchedMenu)
-      }
-    })()
-  }, [])
+  if (status === 'loading') return <Spinner label={Strings.loading} />
 
-  if (!menu || pending) {
-    return <Spinner />
-  }
-  const addItem = async ({
-    name, category, description, dish,
-  }: { name: string, category: string, description: string, dish: string }) => {
-    setPending(true)
-    const state = { ...menu }
-    if (editing.toggle && editing.index !== null && editing.category) {
-      const originalItem = state[editing.category][editing.index]
-      if (originalItem) {
-        const index = state.guests.findIndex((guest) => guest === originalItem.owner)
-        state.guests.splice(index, 1, name)
-      }
-      state[editing.category][editing.index] = { dish, description, owner: name }
-    } else {
-      state.guests.push(name)
-      state.guests = [...Array.from(new Set(state.guests))]
-      if (category) {
-        state[category as MenuOptions].push({ dish, description, owner: name })
-      }
-    }
-    const [result, err] = await updateMenu({ body: menu })
-    if (result) {
-      setUpdateMenuModal(false)
-      setMenu(state)
-    } else if (err) {
-      setError(err)
-    }
-    setPending(false)
+  if (status === 'failed' || !menu) {
+    return (
+      <div className="component__menu">
+        <p className="error">{Strings.errors.loading}</p>
+        <Button onClick={reload}>{Strings.retry}</Button>
+      </div>
+    )
   }
 
-  const deleteItem = async () => {
-    setPending(true)
-    const state = { ...menu }
-    if (editing.toggle && editing.index !== null && editing.category) {
-      state[editing.category].splice(editing.index, 1)
-    }
-    const [result, err] = await updateMenu({ body: menu })
-    if (result) {
-      setUpdateMenuModal(false)
-      setMenu(state)
-    } else if (err) {
-      setError(err)
-    }
-    setPending(false)
+  const closeModal = () => {
+    setModalOpen(false)
+    setSelected(null)
   }
 
-  const deleteGuest = async (index: number) => {
-    setPending(true)
-    const state = { ...menu }
-    state.guests.splice(index, 1)
-    const [result, err] = await updateMenu({ body: menu })
-    if (result) {
-      setMenu(state)
-      setEditing({ toggle: false, category: null, index: null })
-    } else if (err) {
-      setError(err)
-    }
-    setPending(false)
+  // Every mutation goes the same way: derive the next menu with a pure
+  // function, persist it, and only adopt it once the write succeeded. The old
+  // version mutated the current menu in place and then wrote the pre-edit
+  // object back to S3.
+  const submitEntry = async (entry: MenuEntry) => {
+    const next = selected ? updateEntry(menu, selected, entry) : addEntry(menu, entry)
+    if (await commit(next)) closeModal()
   }
 
-  const onSelectEditing = ({ category, index }: { category: MenuOptions, index: number }) => {
-    setEditing({ toggle: true, category, index })
-    setUpdateMenuModal(true)
+  const deleteSelected = async () => {
+    if (!selected) return
+    if (await commit(removeItem(menu, selected))) closeModal()
   }
 
-  const hasAppetizer = menu[MenuOptions.appetizer].length > 0
-  const hasEntre = menu[MenuOptions.entre].length > 0
-  const hasDesserts = menu[MenuOptions.dessert].length > 0
-  const hasDrinks = menu[MenuOptions.drinks].length > 0
-  const hasSides = menu[MenuOptions.side].length > 0
-  const hasGuests = menu.guests.length > 0
+  const deleteGuest = (guest: string) => commit(removeGuest(menu, guest))
+
+  const toggleEditing = () => {
+    setEditing(!editing)
+    setSelected(null)
+  }
+
   return (
-    <div className="component__menu">
-      {error ? <div className="error">{Strings.errors.updating}</div> : null}
-      {!hasAppetizer && !hasEntre && !hasDesserts && !hasDrinks && !hasSides && <p>{Strings.nothingOnTheMenuYet}</p>}
-      <MenuItems items={menu[MenuOptions.appetizer]} editing={editing.toggle} category={MenuOptions.appetizer} onSelect={onSelectEditing} />
-      <MenuItems items={menu[MenuOptions.entre]} editing={editing.toggle} category={MenuOptions.entre} onSelect={onSelectEditing} />
-      <MenuItems items={menu[MenuOptions.side]} editing={editing.toggle} category={MenuOptions.side} onSelect={onSelectEditing} />
-      <MenuItems items={menu[MenuOptions.dessert]} editing={editing.toggle} category={MenuOptions.dessert} onSelect={onSelectEditing} />
-      <MenuItems items={menu[MenuOptions.drinks]} editing={editing.toggle} category={MenuOptions.drinks} onSelect={onSelectEditing} />
-      {hasGuests ? (
+    <div className="component__menu" aria-busy={saving}>
+      {saveFailed ? <p className="error" role="alert">{Strings.errors.updating}</p> : null}
+      {isMenuEmpty(menu) ? <p>{Strings.nothingOnTheMenuYet}</p> : null}
+
+      {MENU_CATEGORIES.map((category) => (
+        <MenuItems
+          key={category}
+          category={category}
+          items={menu[category]}
+          editing={editing}
+          disabled={saving}
+          onSelect={(location) => { setSelected(location); setModalOpen(true) }}
+        />
+      ))}
+
+      {menu.guests.length > 0 ? (
         <div className="component__guests">
           <h2>{Strings.guests}</h2>
-          {menu.guests.map((guest, index) => (
+          {menu.guests.map((guest) => (
             <div className="guest" key={guest}>
               <h3>{guest}</h3>
-              {editing.toggle ? <img className="icon" src="/images/delete.png" alt="Delete Guest" onClick={() => deleteGuest(index)} /> : null}
+              {editing ? (
+                <IconButton
+                  src="/images/delete.png"
+                  label={Strings.labels.removeGuest(guest)}
+                  onClick={() => deleteGuest(guest)}
+                  disabled={saving}
+                />
+              ) : null}
             </div>
           ))}
         </div>
       ) : null}
 
       <div className="buttons">
-        {!editing.toggle ? <Button onClick={() => setUpdateMenuModal(true)}>{Strings.signup}</Button> : null}
-        <Button
-          onClick={() => setEditing({ ...editing, toggle: !editing.toggle })}
-          className="edit"
-        >
-          {editing.toggle ? Strings.cancel : Strings.edit}
+        {!editing ? (
+          <Button disabled={saving} onClick={() => { setSelected(null); setModalOpen(true) }}>{Strings.signup}</Button>
+        ) : null}
+        <Button disabled={saving} onClick={toggleEditing} className="edit">
+          {editing ? Strings.done : Strings.edit}
         </Button>
       </div>
-      <AddItemModel
-        visible={updateMenuModel}
-        close={() => setUpdateMenuModal(false)}
-        addItem={addItem}
-        deleteItem={deleteItem}
-        item={editing.index !== null && editing.category && editing.toggle ? menu[editing.category][editing.index] : null}
-        category={editing.category}
+
+      <AddItemModal
+        visible={modalOpen}
+        close={closeModal}
+        onSubmit={submitEntry}
+        onDelete={deleteSelected}
+        saving={saving}
+        item={findItem(menu, selected)}
+        category={selected?.category ?? null}
       />
     </div>
   )

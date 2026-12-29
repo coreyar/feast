@@ -24,13 +24,22 @@
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fjalla+One&display=swap" rel="stylesheet">
   <title>Dinner Party</title>
   <!-- Global site tag (gtag.js) - Google Analytics -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-M9N6S8VTLP"></script>
   <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag() { dataLayer.push(arguments); }
-    gtag('js', new Date());
-
-    gtag('config', %REACT_APP_GA_MEASUREMENT_ID%);
+    // Create React App substitutes %REACT_APP_*% as raw text. Unquoted, a
+    // missing variable left the literal placeholder in the page and a present
+    // one became a bare identifier - either way a script error. Quote it, and
+    // only load analytics once there is an id to report to.
+    var measurementId = '%REACT_APP_GA_MEASUREMENT_ID%';
+    if (measurementId && measurementId.indexOf('%') === -1) {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function gtag() { window.dataLayer.push(arguments); };
+      var tag = document.createElement('script');
+      tag.async = true;
+      tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + measurementId;
+      document.head.appendChild(tag);
+      window.gtag('js', new Date());
+      window.gtag('config', measurementId);
+    }
   </script>
 </head>
 

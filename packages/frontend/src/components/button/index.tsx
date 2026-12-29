@@ -3,23 +3,19 @@ import './styles.scss'
 
 interface Props {
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void
-  children: React.ReactChildren | string,
-  type?: 'button' | 'submit' | 'reset',
-  disabled?: boolean,
+  children: React.ReactNode
+  type?: 'button' | 'submit' | 'reset'
+  disabled?: boolean
   className?: string
 }
 
 const Button = ({
-  onClick, children, type = 'button', disabled, className = '',
+  onClick, children, type = 'button', disabled = false, className = '',
 }: Props): JSX.Element => (
-  <button disabled={disabled} type={type} onClick={onClick} className={`base-button ${className}`}>{children}</button>
+  // eslint-disable-next-line react/button-has-type
+  <button disabled={disabled} type={type} onClick={onClick} className={`base-button ${className}`.trim()}>
+    {children}
+  </button>
 )
-
-Button.defaultProps = {
-  onClick: undefined,
-  type: 'button',
-  disabled: false,
-  className: undefined,
-}
 
 export default Button
